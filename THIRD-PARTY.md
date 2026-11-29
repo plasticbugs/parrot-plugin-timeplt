@@ -48,8 +48,8 @@ zlib's `contrib/puff` by Mark Adler (zlib license). It was written afresh.
 `src/tpcv.c`, `src/tprun.c` and the card and sample code follow the cart's
 Donkey Kong, Pac-Man and Q*bert plugins, by Parrot Cart.
 
-Time Pilot is a trademark of Konami. The game is Konami's, 1982. This
-plugin contains none of the game.
+Time Pilot is a trademark of its owner. This plugin isn't made or approved
+by them. It contains none of the game.
 
 ## The plugin template's license
 
