@@ -22,7 +22,8 @@ set(CMAKE_CXX_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUIL
 
 set(EMU src/tp.c src/tpz80.c src/tpay.c src/tpsnd.c src/tprun.c)
 set(CARD src/tpcard.c src/tproms.c src/swzip.c)
-add_executable(timeplt src/main.c src/tpcv.c ${EMU} ${CARD} ${PARROTCART_SDK}/midihello/vdp.c)
+add_executable(timeplt src/main.c src/tpcv.c ${EMU} ${CARD} ${PARROTCART_SDK}/midihello/vdp.c
+    ${PARROTCART_DIR}/lib/dips/dips.c ${PARROTCART_DIR}/lib/dips/dipscard.c)
 parrotcart_frames(timeplt)              # a whole picture every TV frame: the frame kernel
 target_include_directories(timeplt PRIVATE src ${PARROTCART_SDK}/sdplayer)
 # The emulation -O3, its state not split into a section a variable (every
@@ -47,9 +48,20 @@ target_compile_definitions(timeplt PRIVATE Z80_NO_TRACE PICO_PRINTF_SUPPORT_FLOA
 #                                 OPENS needs it to read its file)
 # To add one later, add its word here and its code to src/main.c.
 cvcart_features(timeplt PADS CARD)
+# The USB code at -Os, as the kit builds it now (its CVUSB_OPTIMIZE): only
+# core 0 runs it, from a 1 ms timer, and at -O3 it took the RAM the
+# settings page needs.
+file(GLOB_RECURSE usb_os ${PICO_TINYUSB_PATH}/src/*.c)
+foreach(f cvpad.c swpro.c hidpad.c xinput.c cvusb.c)
+    list(APPEND usb_os ${PARROTCART_SDK}/sdk/${f})
+endforeach()
+set_property(SOURCE ${usb_os} APPEND PROPERTY COMPILE_OPTIONS -Os)
+# The settings page's file (lib/dips) is made by the menu (firmware 1.14,
+# USES dips below): fsro's code that makes files would take 20 KB of RAM.
+set_property(SOURCE ${PARROTCART_DIR}/lib/dips/dipscard.c APPEND PROPERTY COMPILE_DEFINITIONS DIPS_NO_CREATE)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(timeplt ID parrotcart.timeplt NAME "Time Pilot" VERSION 0.1.7 BY "Parrot Cart"
+cvcart_plugin(timeplt ID parrotcart.timeplt NAME "Time Pilot" VERSION 0.1.8 BY "Parrot Cart"
               ICON src/icon.txt README CART-README.md FILE TIMEPLT.CVP
-              NEEDS /ARCADE/timeplt.zip USES usb-host)
+              NEEDS /ARCADE/timeplt.zip USES usb-host dips)

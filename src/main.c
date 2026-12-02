@@ -29,6 +29,13 @@
 // stick, turns the plane (8 ways); either fire button or any face button
 // fires; keypad * or #, or -, is a coin; keypad 1 or + starts one player,
 // keypad 2 two.
+//
+// Keypad 3 (or a USB pad's Home) opens the settings page: the board's DIP
+// switches by MAME's names (lib/dips, src/timeplt_dips.h), kept in
+// timeplt.dip next to the set. The game stops while it's up. Time Pilot
+// reads its switches when it starts, so a change starts the board again.
+// The page is drawn on a canvas in tpcv's scratch, where the game's picture
+// keeps its state, so the picture is drawn whole when the game is back.
 #include <stdio.h>
 #include <string.h>
 
@@ -45,6 +52,7 @@ static inline void watchdog_update(void) {}
 #include "cvinput.h"
 #include "cvsd.h"
 #include "cvusb.h"
+#include "dips/dipscard.h"
 #include "gbkernel.h"
 #include "handoff.h"
 #include "vdp.h"
@@ -52,6 +60,7 @@ static inline void watchdog_update(void) {}
 #include "tpcard.h"
 #include "tpcv.h"
 #include "tprun.h"
+#include "timeplt_dips.h"
 
 #define OPEN_US     20000           // serve the console this long before the card's (blocking) start
 #define WATCHDOG_MS 4000            // a hang reboots into the menu
@@ -68,6 +77,9 @@ static bool list_pending;                   // built, not published yet
 static uint32_t seen_frames;
 static uint8_t *scratch;                    // tpcv's room before the game: a message's canvas, the card's reads
 static size_t scratch_n;
+static dips_t dips;                         // the settings page, and the board's switches
+static char dips_dir[FS_LNAME];
+static const char *dips_where;              // the set's folder: timeplt.dip goes there
 
 #define CANVAS      (*(canvas_t *)(void *)scratch)
 
@@ -146,8 +158,9 @@ static void card_tick(void) {
 // porting.md), as the board's ports have them (active low): IN0 0x01 coin
 // 1, 0x08 1P start, 0x10 2P start; IN1 0x01 left, 0x02 right, 0x04 up,
 // 0x08 down, 0x10 fire. A coin is a pulse of 6 lists from the press, and
-// the key has to be up for 3 lists before the next one counts.
-static void controls(void) {
+// the key has to be up for 3 lists before the next one counts. Returns the
+// settings page's keys (dips_keys: keypad 3 or a pad's Home opens it).
+static unsigned controls(void) {
     uint8_t joy, fire, lines;
     cvf_input(&joy, &fire, &lines);                     // low = pressed
     const int key = cvin_decode_key(lines);
@@ -184,16 +197,15 @@ static void controls(void) {
     if (shoot) in1 |= 0x10;
     tp_in.in0 = (uint8_t)~in0;
     tp_in.in1 = (uint8_t)~in1;
+    return dips_keys(up, down, left, right, shoot, key, -1, buttons & GP_HOME);
 }
 
 // ---- the game ------------------------------------------------------------------------
 static uint32_t published, frames_at_start, us_max, pics_at_note;
 
-// one list: the controls, the board for the list's time, the list made,
-// then handed over as soon as core 1 takes it
-static void game_list(void) {
-    uint32_t t0 = time_us_32();
-    controls();
+// one list (the controls taken): the board for the list's time, the list
+// made, then handed over as soon as core 1 takes it
+static void game_list(uint32_t t0) {
     list_len = tprun_list(&run, list);
     uint32_t us = time_us_32() - t0;
     if (us > us_max) us_max = us;
@@ -222,6 +234,60 @@ static void update_note(void) {
     pics_at_note = run.pictures;
     us_max = 0;
 }
+
+// ---- the settings page (lib/dips) --------------------------------------------------------
+// While it's up the board waits where it is, and the lists are plain ones:
+// the page, a TV frame each, and silence. The page's canvas and the card's
+// fs_t are in tpcv's scratch, as before the game, so dips_frame() gets no
+// fs: a change is saved here once the page is gone, the card mounted again.
+static void page_text(void *ctx, int col, int row, const char *s, uint8_t colour) {
+    (void)ctx;
+    canvas_fill(&CANVAS, col * 8, row * 8, (int)strlen(s) * 8, 8, C_BLACK);
+    canvas_text(&CANVAS, col * 8, row * 8, s, colour, 1);
+}
+static void page_open(void *ctx) {
+    (void)ctx;
+    scratch = tpcv_scratch(&scratch_n);     // (the picture's state goes: drawn whole when the game is back)
+    canvas_init(&CANVAS);
+}
+static void page_list(void *ctx) {
+    (void)ctx;
+    if (dips.dirty) {
+        dips_draw(&dips, page_text, NULL);
+        tpcv_canvas(&enc, &CANVAS.px[0][0]);
+    }
+    tpcv_sound_pcm(&enc, NULL, 0);
+    list_len = tpcv_tv_frame(&enc, list);
+    while (!cvf_publish(list, list_len)) tasks();
+}
+static bool save_settings(void) {
+    fs_t *fs = (fs_t *)(void *)scratch;
+    uint8_t *sector = scratch + ((sizeof(fs_t) + 7) & ~(size_t)7);
+    if (fs_mount(fs, cvsd_read) != FS_OK) return false;
+    fs_set_writer(fs, cvsd_write);
+    return dips_save(&dips, fs, dips_where, sector);
+}
+// the page closed: a change is saved and the board starts again from power
+// on; nothing changed, and the game carries on. Either way its picture is
+// drawn whole, and the note's counts start again.
+static void page_back(void *ctx, bool changed) {
+    (void)ctx;
+    if (changed) {
+        dips.saved = save_settings();
+        if (!dips.saved) cvf_note(GAME ": settings not saved");
+        tp_in.dsw1 = dips_port(&dips, 0, tp_in.dsw1);
+        tp_in.dsw0 = dips_port(&dips, 1, tp_in.dsw0);
+        tpay_reset();
+        tp_restart();
+        tprun_start(&run, &enc);
+    }
+    scratch = tpcv_scratch(&scratch_n);
+    frames_at_start = cvf_frames();
+    published = cvf_waiting();              // (the page's last list, still to run, counts as one)
+    pics_at_note = run.pictures;
+    us_max = 0;
+}
+static const dips_calls_t page = {page_open, page_list, page_back};
 
 int main(void) {
     static const cvf_config_t cfg = {gbkernel_bin, GBKERNEL_BIN_LEN, handoff_bin, HANDOFF_BIN_LEN};
@@ -269,6 +335,14 @@ int main(void) {
     tproms_roms(&roms);
     tp_in.dsw0 = TP_DSW0;                   // MAME's defaults
     tp_in.dsw1 = TP_DSW1;
+    // the settings: timeplt.dip next to the set, if it's there (a sector's
+    // room after the fs_t: the ROMs' reads are done with)
+    dips_init(&dips, &timeplt_dips);
+    dips_where = dips_folder(fs, "/TIMEPLT", dips_dir);
+    if (dips_load(&dips, fs, dips_where, scratch + fs_room)) {
+        tp_in.dsw1 = dips_port(&dips, 0, tp_in.dsw1);
+        tp_in.dsw0 = dips_port(&dips, 1, tp_in.dsw0);
+    }
     tpay_reset();
     tp_init(&roms);                         // (decodes the graphics from the scratch, which is free after)
     tpcv_prepare();
@@ -278,8 +352,11 @@ int main(void) {
 
     while (list_pending) tasks(), publish();          // the last message's list out first
     frames_at_start = cvf_frames();
+    published = cvf_waiting();              // (that list, if it's still to run, counts as one)
     for (;;) {
-        game_list();
+        const uint32_t t0 = time_us_32();
+        if (!dips_frame(&dips, controls(), NULL, dips_where, NULL, &page, NULL)) continue;
+        game_list(t0);
         update_note();
     }
 }

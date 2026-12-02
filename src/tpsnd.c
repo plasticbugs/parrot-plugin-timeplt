@@ -25,6 +25,7 @@ uint32_t tpsnd_samples;
 
 static uint16_t filter_seen = 0xffff;
 static float fk[6], fy[6];              // each output's RC filter: its coefficient and its state
+static int8_t voice_of[6] = {-1, -1, -1, -1, -1, -1};   // tpsnd_tones(): the SN76489 voice each AY channel has
 static float hp_x, hp_y, hp_a;          // the high-pass (the resting level off)
 // DAC levels for 1.0 of MAME's (its 32768). 1900 puts the lists' sound,
 // replayed on MAME's ColecoVision, at -24.5 dBFS rms over the scripted
@@ -44,6 +45,7 @@ void tpsnd_init(void) {
     bin_rate = (float)((double)TPCV_PCM_N * TPCV_CONSOLE_HZ * TPSND_OVER / TPCV_LIST_T);
     filter_seen = 0xffff;
     memset(fy, 0, sizeof fy);
+    memset(voice_of, -1, sizeof voice_of);
     hp_x = hp_y = 0;
     hp_a = expf(-2.0f * 3.14159265f * 15.0f / ((float)TPCV_PCM_N * TPCV_CONSOLE_HZ / TPCV_LIST_T));
     tpsnd_samples = 0;
@@ -124,8 +126,6 @@ static float heard(int ch, int *period) {
 // would have it): the tone a square from 0 to the ladder's 1.0, the DAC's
 // 2.40 is 511 levels
 #define SN_SWING (1.0f / (2.40f / 511.0f) / GAIN_LEVELS)
-
-static int8_t voice_of[6] = {-1, -1, -1, -1, -1, -1};
 
 static uint8_t atten(float swing) {
     if (swing <= 0) return 15;

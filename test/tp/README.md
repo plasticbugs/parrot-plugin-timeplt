@@ -47,6 +47,8 @@ Each list also writes the whole sound chip, so a byte the console misreads lasts
 - `test/tp/hudcheck.sh` draws every piece of the margins from the attract mode and from games, and checks that no stroke or gap is lost on the way to the console.
 - `test/tp/card.sh` loads the ROMs from card images: zipped, loose, from `/TIMEPLT.ZIP`, with one missing and with none.
 - `test/tp/soundcmp.sh` compares the sound with MAME's and measures how loud it is.
+- `test/run.sh time-pilot-dips` opens the settings page, sets 5 lives, and checks `timeplt.dip` on the card and the planes in reserve in a game. Then it runs the same card again, a card whose page is never opened, and a card with no `timeplt.dip` (older firmware), where the change works but isn't saved.
+- `test/tp/dips.sh "ff 29"` plays a game with those DIP switches (5 lives, difficulty 6) on the board and in MAME, given to MAME through a cfg file (`test/dipcfg.py`), and compares them frame by frame. It also starts the board again with them after 500 frames, as the settings page does, and checks that the game from there is a power on's.
 - `test/tp/armcount.sh` times the plugin's code on an Arm model at 150 MHz.
 
 They need MAME's `timeplt.zip` (`TP_ROMS`), and for the console's side the ColecoVision BIOS in `MAME_ROMPATH`. MAME runs headless. Neither file is in this repository.

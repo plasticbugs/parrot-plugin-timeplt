@@ -2,6 +2,8 @@
 # mamerun.sh OUTDIR SCRIPT FRAMES [PIXEVERY] -- MAME's timeplt, headless,
 # with tpdump.lua: OUTDIR/mame.dump (and mame.pix). TP_WAV set: MAME's
 # sound to that file too (-wavwrite, 48 kHz). TP_ROMS is the set's zip.
+# TP_CFG set: MAME's cfg file for the set (its DIP switches, as MAME keeps a
+# change made in its menu: test/dipcfg.py), put in the run's cfg folder.
 #
 # MAME runs headless, always: no window, no sound, as fast as it goes, and
 # a time limit so it can't hang.
@@ -13,6 +15,7 @@ mkdir -p "$out"
 rp=$(mktemp -d "${TMPDIR:-/tmp}/tprp.XXXXXX")
 cp "$roms" "$rp/timeplt.zip"
 mkdir "$rp/cfg" "$rp/nvram"
+[ -z "${TP_CFG:-}" ] || cp "$TP_CFG" "$rp/cfg/timeplt.cfg"
 pix=
 [ "$pixevery" -gt 0 ] && pix="$out/mame.pix"
 secs=$(( frames / 60 + 30 ))

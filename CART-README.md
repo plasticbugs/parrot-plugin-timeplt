@@ -10,6 +10,8 @@ This plugin plays Konami's 1982 Time Pilot arcade game on the ColecoVision. It n
 
 The files can have any names, because the plugin knows each ROM by its size and contents. If a ROM is missing, the screen names it. Only MAME's `timeplt` set works. The clones have different ROMs.
 
+Settings are kept in `timeplt.dip` next to the set, with cart firmware 1.14 or later. Changing one restarts the game.
+
 ## Controls
 
 On the ColecoVision controller:
@@ -18,13 +20,14 @@ On the ColecoVision controller:
 - Either fire button fires.
 - Keypad * or # adds a coin.
 - Keypad 1 starts a one-player game, and keypad 2 a two-player game.
+- Keypad 3 opens the settings page: lives, bonus life, difficulty, demo sounds and coinage, the arcade's DIP switches.
 - Press RESET on the console to go back to the menu, or hold both fire buttons and \* for 2 seconds (Select and Start on a USB pad).
 
 On a USB pad, through a powered hub:
 
 - The D-pad or the left stick steers.
 - Any face button fires.
-- Minus adds a coin, and plus starts a one-player game.
+- Minus adds a coin, plus starts a one-player game, and Home opens the settings page.
 
 ## The picture and the sound
 

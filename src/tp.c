@@ -680,6 +680,15 @@ static void board_reset(void) {         // device_reset in MAME's order
 void tp_init(const tp_roms_t *r) {
 	roms = r;
 	tp_proms = r->proms;
+	palette_init();
+	gfx_init();
+	tp_restart();
+}
+
+// power on again, all but the graphics' decoding (the gfx ROMs were in the
+// plugin's scratch, gone once the game starts): what the first power on
+// found zero is made zero again
+void tp_restart(void) {
 	memset(tm, 0, sizeof tm);
 	tm_head = -1;
 	epoch_s = 0;
@@ -687,6 +696,10 @@ void tp_init(const tp_roms_t *r) {
 	executing = -1;
 	in_callback = false;
 	cb_timer = -1;
+	cb_expire = 0;
+	cb_modified = false;
+	frame_done = false;
+	tp_video_on_frame = false;
 	exec_init(&ex[D_MAIN], TP_CLOCK);
 	exec_init(&ex[D_SND], TP_SND_CLOCK);
 	for (int d = 0; d < D_N; d++) ex[d].suspend = ex[d].nextsuspend = SUSPEND_REASON_RESET;
@@ -703,8 +716,6 @@ void tp_init(const tp_roms_t *r) {
 	spans_cur.n = 0;
 	tp_spans.n = 0;
 	spr_dirty = true;
-	palette_init();
-	gfx_init();
 	map_pages();
 
 	// the sound manager's 50 Hz timer, made before the devices start

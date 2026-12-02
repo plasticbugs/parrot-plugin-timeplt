@@ -2,7 +2,7 @@
 //
 //   tp_host ROMDIR [-frames N] [-script FILE] [-dump FILE] [-trace FILE]
 //           [-strace FILE] [-pix FILE -pixevery N] [-wav FILE] [-aylog FILE]
-//           [-bot FROM -record FILE]
+//           [-bot FROM -record FILE] [-dsw DSW0 DSW1] [-restart F]
 //
 // ROMDIR holds the set's files, unzipped (test/tp/setup.sh makes one under
 // $TMPDIR). -dump writes the records tpdump.lua writes in MAME; -trace and
@@ -13,6 +13,11 @@
 // -aylog each AY write (frame, tick, chip, register, value). -bot plays
 // from frame FROM on (it turns toward the nearest enemy and fires), and
 // -record writes what it pressed as a script, for MAME to play the same.
+// -dsw sets the DIP switches, in hex as MAME's ports read them (MAME's
+// defaults: ff 4b); test/tp/dips.sh gives MAME the same through a cfg file.
+// -restart F runs the board F frames with MAME's switches first, then sets
+// -dsw's and starts it again as the cart's settings page does (tpay_reset,
+// tp_restart): what follows must be a power on's, frame for frame.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -145,7 +150,8 @@ static uint8_t bot(int n) {
 int main(int argc, char **argv) {
 	if (argc < 2) { fprintf(stderr, "usage: tp_host ROMDIR [options]\n"); return 2; }
 	const char *dir = argv[1], *script = NULL, *dumpname = NULL, *pixname = NULL, *wavname = NULL;
-	int frames = 600, pixevery = 0, botfrom = 0;
+	int frames = 600, pixevery = 0, botfrom = 0, restart = 0, have_dsw = 0;
+	unsigned dsw0 = TP_DSW0, dsw1 = TP_DSW1;
 	FILE *record = NULL;
 	for (int i = 2; i < argc; i++) {
 		if (!strcmp(argv[i], "-frames")) frames = atoi(argv[++i]);
@@ -159,6 +165,12 @@ int main(int argc, char **argv) {
 		else if (!strcmp(argv[i], "-aylog")) aylog = fopen(argv[++i], "w");
 		else if (!strcmp(argv[i], "-bot")) botfrom = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-record")) record = fopen(argv[++i], "w");
+		else if (!strcmp(argv[i], "-dsw") && i + 2 < argc) {
+			dsw0 = (unsigned)strtoul(argv[++i], NULL, 16);
+			dsw1 = (unsigned)strtoul(argv[++i], NULL, 16);
+			have_dsw = 1;
+		}
+		else if (!strcmp(argv[i], "-restart")) restart = atoi(argv[++i]);
 		else { fprintf(stderr, "tp_host: what is %s?\n", argv[i]); return 2; }
 	}
 	load(dir, "tm1", maincpu, 0x2000);
@@ -185,8 +197,16 @@ int main(int argc, char **argv) {
 	}
 	if (trace) tpm_trace = minsn;
 	if (strace) tps_trace = sinsn;
+	if (!restart && have_dsw) { tp_in.dsw0 = (uint8_t)dsw0; tp_in.dsw1 = (uint8_t)dsw1; }
 	tpay_reset();
 	tp_init(&roms);
+	if (restart) {
+		for (int n = 0; n < restart; n++) tp_frame();
+		tp_in.dsw0 = (uint8_t)dsw0;
+		tp_in.dsw1 = (uint8_t)dsw1;
+		tpay_reset();
+		tp_restart();
+	}
 	if (pixname) { tp_on_line = on_line; tp_on_vblank = on_vblank; }
 	FILE *dump = dumpname ? fopen(dumpname, "wb") : NULL;
 	FILE *pix = pixname ? fopen(pixname, "wb") : NULL;

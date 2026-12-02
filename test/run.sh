@@ -203,6 +203,95 @@ if wanted time-pilot-need; then
         tp_run time-pilot-need "$kit/src" 'note "TP [0-9]+/s'
   fi
 fi
+# a file's bytes on a card image, as hex ("none": not there)
+card_bytes() {
+    mnt=$out/mnt-bytes; mkdir -p "$mnt"
+    hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mnt" "$1"
+    if [ -f "$mnt$2" ]; then od -An -tx1 -v "$mnt$2" | tr -d ' \n'; else printf none; fi
+    detach "$mnt"
+}
+# macOS's fsck of a card image (card_fsck IMAGE)
+card_fsck() {
+    dev=$(hdiutil attach -nomount -readonly "$1" | awk '$1 ~ /s[0-9]+$/ {d = $1} END {print d}')
+    if fsck_exfat -n "$dev" >"$1.fsck.log" 2>&1; then echo "  macOS: fsck clean"; else echo "  FAIL: fsck_exfat"; status=1; fi
+    detach "${dev%s*}"
+}
+# the same piece of two pictures, each pixel as the nearest of the console's
+# colours: "same" or "different" (crop_same A.png B.png X Y W H)
+crop_same() {
+    python3 -I - "$kit/tools" "$@" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import png256
+a, b = (png256.read(p)[2] for p in sys.argv[2:4])
+x, y, w, h = map(int, sys.argv[4:8])
+same = all(png256.nearest(a[j][i]) == png256.nearest(b[j][i]) for j in range(y, y + h) for i in range(x, x + w))
+print("same" if same else "different")
+PY
+}
+# With TP_ROMS: the settings page (keypad 3, lib/dips). The card has
+# timeplt.dip next to the set, 16 zero bytes, as the menu (firmware 1.14)
+# makes it. Keypad 3 opens the page 3 s in, Lives goes from 3 to 5, 3
+# closes it: the file gets the settings, the board starts again from power
+# on, and a game shows 4 planes in reserve. Then the page again in play
+# from a pad's Home, shut with fire and nothing changed: the game carries
+# on. Then the same card again with the page left shut: 5 lives from the
+# file. A card whose page is never opened keeps its 16 zeros and 3 lives.
+# And a card with no file (an older menu): the page says the change isn't
+# saved, the game has 5 lives all the same, and no file is made.
+if wanted time-pilot-dips; then
+  if [ -z "$TP_ROMS" ]; then echo "time-pilot-dips"; echo "  (TP_ROMS isn't set: MAME's timeplt.zip, for the game)"
+  else
+    tree=$out/tree-tp-dips
+    rm -rf "$tree" "$out/card-tp-nodip.cdr" "$out/card-tp-dips.cdr"; mkdir -p "$tree/ARCADE" "$tree/PLUGINS/ARCADE"
+    cp "$TP_ROMS" "$tree/ARCADE/timeplt.zip"
+    hdiutil create -quiet -srcfolder "$tree" -volname PARROTCART -fs ExFAT -layout MBRSPUD -size 64m -format UDTO -o "$out/card-tp-nodip"
+    head -c 16 /dev/zero > "$tree/ARCADE/timeplt.dip"
+    hdiutil create -quiet -srcfolder "$tree" -volname PARROTCART -fs ExFAT -layout MBRSPUD -size 64m -format UDTO -o "$out/card-tp-dips"
+    cp "$out/card-tp-dips.cdr" "$out/card-tp-dips0.cdr"
+    page="3000:key=3 3100:key= 3500:snap=page 3600:joy=right 3700:joy= 3800:joy=right 3900:joy= 4000:snap=changed
+          4200:key=3 4300:key="
+    play="5000:key=* 5150:key= 6000:key=1 6150:key= 9500:snap=lives"
+    later="9200:key=* 9350:key= 10200:key=1 10350:key= 13700:snap=lives"
+    PC_END=19000 PC_CARD=$out/card-tp-dips.cdr PC_NEED0=/ARCADE/timeplt.zip \
+        PC_SCRIPT="$page $later 15000:pad=home 15100:pad= 15500:snap=again 16000:joy=fire 16100:joy= 18500:snap=back" \
+        tp_run time-pilot-dips "$kit/src" 'note "TP [0-9]+/s 0L'
+    got=$(card_bytes "$out/card-tp-dips.cdr" /ARCADE/timeplt.dip)
+    case $got in 44495053010249ff000000000000*) echo "  card: timeplt.dip is the page's: $got (lives 5)" ;;
+    *) echo "  FAIL: timeplt.dip is $got"; status=1 ;; esac
+    card_fsck "$out/card-tp-dips.cdr"
+    PC_END=10000 PC_CARD=$out/card-tp-dips.cdr PC_NEED0=/ARCADE/timeplt.zip PC_SCRIPT="$play" \
+        tp_run time-pilot-dips-kept "$kit/src" 'note "TP [0-9]+/s 0L'
+    PC_END=10000 PC_CARD=$out/card-tp-dips0.cdr PC_NEED0=/ARCADE/timeplt.zip PC_SCRIPT="$play" \
+        tp_run time-pilot-dips-shut "$kit/src" 'note "TP [0-9]+/s 0L'
+    got=$(card_bytes "$out/card-tp-dips0.cdr" /ARCADE/timeplt.dip)
+    [ "$got" = 00000000000000000000000000000000 ] && echo "  card: timeplt.dip left as it was (16 zeros)" ||
+        { echo "  FAIL: timeplt.dip of a page never opened is $got"; status=1; }
+    PC_END=14000 PC_CARD=$out/card-tp-nodip.cdr PC_NEED0=/ARCADE/timeplt.zip PC_SCRIPT="$page $later" \
+        tp_run time-pilot-dips-nofile "$kit/src" 'note "Time Pilot: settings not saved"'
+    got=$(card_bytes "$out/card-tp-nodip.cdr" /ARCADE/timeplt.dip)
+    [ "$got" = none ] && echo "  card: no timeplt.dip made" || { echo "  FAIL: timeplt.dip made: $got"; status=1; }
+    # no list run again for want of one, after the page either
+    for t in time-pilot-dips time-pilot-dips-nofile; do
+        if grep -Eq 'note "TP [0-9]+/s [1-9][0-9]*L' "$out/$t/log.txt"; then
+            echo "  FAIL: $t: $(grep -Eo 'note "TP [0-9]+/s [1-9][0-9]*L[^"]*"' "$out/$t/log.txt" | tail -1)"; status=1
+        fi
+    done
+    # the planes in reserve, in the left margin under the high score
+    crop="0 56 48 24"
+    p=$out/time-pilot-dips/lives.png k=$out/time-pilot-dips-kept/lives.png
+    n=$out/time-pilot-dips-nofile/lives.png d=$out/time-pilot-dips-shut/lives.png
+    # shellcheck disable=SC2086
+    if [ "$(crop_same "$p" "$k" $crop)" = same ] && [ "$(crop_same "$p" "$n" $crop)" = same ] &&
+       [ "$(crop_same "$p" "$d" $crop)" = different ]; then
+        echo "  pictures: the planes in reserve the same with the page's 5 lives, from the file and unsaved; another with 3"
+    else
+        # shellcheck disable=SC2086
+        echo "  FAIL: the planes in reserve: kept $(crop_same "$p" "$k" $crop), unsaved $(crop_same "$p" "$n" $crop), 3 lives $(crop_same "$p" "$d" $crop)"
+        status=1
+    fi
+  fi
+fi
 # ---- the examples ----
 # (left out with examples/: tools/new-plugin.py --examples keeps them)
 

@@ -40,6 +40,7 @@ typedef struct {
 extern tp_inputs_t tp_in;
 
 void tp_init(const tp_roms_t *roms);    // power on
+void tp_restart(void);                  // power on again (after tp_init), the graphics as they were decoded
 void tp_frame(void);                    // run to the next VBLANK start
 
 // The cart's way: run to the main CPU's cycle `until` (from power on),
