@@ -47,7 +47,7 @@ fi
 # after it returns: they are cleared, so one run's script isn't the next's.)
 run() {
     run_one "$@"
-    unset PC_SCRIPT PC_END PC_CARD PC_OPEN PC_ID PC_NO_PSRAM PC_NO_LAUNCH
+    unset PC_SCRIPT PC_END PC_CARD PC_OPEN PC_ID PC_NO_PSRAM PC_NO_LAUNCH PC_NEED0 PC_NEED1 PC_NEED2 PC_NEED3
 }
 run_one() {
     name=$1; dir=$2; shift 2
@@ -57,12 +57,12 @@ run_one() {
     [ -d "$dir" ] || { echo "  (not here: $dir)"; return 0; }
     if ! "$kit/test/host/build.sh" "$dir" "$o/run" 2>"$o/build.log"; then
         echo "  the Mac build FAILED:"; sed 's/^/    /' "$o/build.log" | head -20; status=1
-        unset PC_SCRIPT PC_OPEN PC_CARD PC_NO_PSRAM PC_END; return 0
+        unset PC_SCRIPT PC_OPEN PC_CARD PC_NO_PSRAM PC_END PC_NEED0 PC_NEED1 PC_NEED2 PC_NEED3; return 0
     fi
     if grep -v '^ld: warning' "$o/build.log" | grep -q 'warning:'; then echo "  FAIL: warnings:"; grep 'warning:' "$o/build.log" | sed 's/^/    /' | head; status=1; fi
     PC_OUT=$o "$o/run" || status=1
     # (sh keeps a function's VAR=value prefixes set after it: not into the next run)
-    unset PC_SCRIPT PC_OPEN PC_CARD PC_NO_PSRAM PC_END
+    unset PC_SCRIPT PC_OPEN PC_CARD PC_NO_PSRAM PC_END PC_NEED0 PC_NEED1 PC_NEED2 PC_NEED3
     for want in "$@"; do
         grep -Eq -- "$want" "$o/log.txt" || { echo "  FAIL: nothing in $o/log.txt matches: $want"; status=1; }
     done
@@ -179,6 +179,29 @@ if wanted time-pilot-usb; then
     else
         echo "time-pilot-usb"; echo "  (TP_ROMS isn't set: MAME's timeplt.zip, for the game)"
     fi
+fi
+# The set the menu found (firmware 1.11, PC_NEED0) when it isn't Time
+# Pilot's: the screen says which files are missing, and the menu is told
+# it was the wrong one (cvsd_need_bad), so it asks for another next time
+if wanted time-pilot-wrong; then
+    rm -rf "$out/tree-wrong"; mkdir -p "$out/tree-wrong/MAME"
+    python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1], "w").writestr("readme.txt", "not a ROM")' "$out/tree-wrong/MAME/timeplt.zip"
+    rm -f "$out/card-wrong.cdr"
+    hdiutil create -quiet -srcfolder "$out/tree-wrong" -fs ExFAT -layout MBRSPUD -size 64m -format UDTO -o "$out/card-wrong"
+    PC_CARD=$out/card-wrong.cdr PC_NEED0=/MAME/timeplt.zip PC_END=2000 \
+        run time-pilot-wrong "$kit/src" 'note "Time Pilot: 11 ROMs missing"' 'cvsd_need_bad\(0\): /MAME/timeplt.zip'
+fi
+# With TIMEPLT_ZIP=timeplt.zip (the user's own set): the set where the
+# menu found it, in a folder of the user's own
+if wanted time-pilot-need; then
+  if [ -z "${TIMEPLT_ZIP:-}" ]; then echo "time-pilot-need: no TIMEPLT_ZIP, left out"; else
+    rm -rf "$out/tree-need"; mkdir -p "$out/tree-need/MAME/roms"
+    cp "$TIMEPLT_ZIP" "$out/tree-need/MAME/roms/timeplt.zip"
+    rm -f "$out/card-need.cdr"
+    hdiutil create -quiet -srcfolder "$out/tree-need" -fs ExFAT -layout MBRSPUD -size 64m -format UDTO -o "$out/card-need"
+    PC_CARD=$out/card-need.cdr PC_NEED0=/MAME/roms/timeplt.zip PC_END=6000 \
+        tp_run time-pilot-need "$kit/src" 'note "TP [0-9]+/s'
+  fi
 fi
 # ---- the examples ----
 # (left out with examples/: tools/new-plugin.py --examples keeps them)

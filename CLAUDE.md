@@ -12,7 +12,7 @@ rules the cart depends on, and how to check your work in the simulator.
 ## This plugin
 
 Time Pilot: `build/TIMEPLT.CVP`, ID `parrotcart.timeplt`, CMake target `timeplt`,
-home folder `/TIMEPLT`. It runs Konami's 1982 Time Pilot arcade board (two Z80s and two AY-3-8910s), ported from MAME 0.288,
+its set at `/ARCADE/timeplt.zip` by default (NEEDS). It runs Konami's 1982 Time Pilot arcade board (two Z80s and two AY-3-8910s), ported from MAME 0.288,
 from the player's own copy of MAME's `timeplt` set. The code is in `src/`,
 and `test/tp/` checks it against MAME (its README says how; the
 tests need the set in `TP_ROMS`). License: BSD 3-Clause (LICENSE,

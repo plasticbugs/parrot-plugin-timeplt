@@ -5,7 +5,7 @@ This plugin lets Parrot Cart play Konami's 1982 Time Pilot arcade game on the Co
 ## What goes on the card
 
 1. Copy `TIMEPLT.CVP` into the `/PLUGINS` folder.
-2. Make a folder named `/TIMEPLT` and put MAME's `timeplt.zip` in it as it is, or the 11 files from it loose. You can also put the zip in the card's top folder as `/TIMEPLT.ZIP`.
+2. Put MAME's `timeplt.zip` anywhere on the card, as it is, or its 11 files loose. The cart looks for `/ARCADE/timeplt.zip` first. If it isn't there, the cart asks you to pick it the first time and remembers where it is. For loose files, pick any one of them. Cart firmware older than 1.11 looks only in `/ARCADE`, `/TIMEPLT` and `/TIMEPLT.ZIP`.
 3. Start Time Pilot from the menu.
 
 The plugin knows each ROM by its size and contents, so the file names don't matter. If a ROM is missing, the screen names it. Only MAME's `timeplt` set works. The clones have different ROMs.

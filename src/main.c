@@ -19,8 +19,11 @@
 // the console wants it makes the console run the last one again (its sound
 // once more) and puts the game a list behind. The note counts those.
 //
-// The ROMs (MAME's "timeplt" set) are read from the card's /TIMEPLT folder,
-// loose or zipped, or from /TIMEPLT.ZIP, each known by its size and CRC-32.
+// The ROMs (MAME's "timeplt" set) are read from the file the menu found for
+// the plugin's need (NEEDS /ARCADE/timeplt.zip, firmware 1.11) and the rest
+// of its folder, or under an older menu from /ARCADE, the card's /TIMEPLT
+// folder or /TIMEPLT.ZIP, loose or zipped, each known by its size and
+// CRC-32.
 //
 // Controls (the kit's arcade keys): the stick, or a USB pad's d-pad or left
 // stick, turns the plane (8 ways); either fire button or any face button
@@ -228,7 +231,7 @@ int main(void) {
     cvusb_start();                          // after the kernel's start: a host, for what is plugged into the hub
     tpcv_init(&enc);
     scratch = tpcv_scratch(&scratch_n);
-    message("LOOKING FOR THE ROMS", "IN " TPCARD_HOME " ON THE CARD", NULL, NULL);
+    message("LOOKING FOR THE ROMS", "ON THE CARD", NULL, NULL);
     serve_for(OPEN_US);
 
     if (!cvsd_card_in() || !cvsd_init()) fail(cvsd_card_in() ? "THE CARD DIDN'T ANSWER" : "NO CARD IN THE SLOT", NULL, NULL, GAME ": no card");
@@ -241,7 +244,10 @@ int main(void) {
     if (fs_mount(fs, cvsd_read) != FS_OK) fail("NO FAT OR EXFAT ON THE CARD", NULL, NULL, GAME ": card didn't mount");
     cvd_stage(2);
     watchdog_enable(WATCHDOG_MS, true);
-    uint32_t found = tpcard_load_roms(fs, scratch + fs_room, (uint32_t)(scratch_n - fs_room - TP_GFX_BYTES), card_tick);
+    fs_file_t need;
+    const char *need_path = cvsd_need(0, &need);    // where the menu found the set (NULL: an older menu)
+    uint32_t found = tpcard_load_need(fs, need_path, &need, CVPLUGIN_NEED0, scratch + fs_room,
+                                      (uint32_t)(scratch_n - fs_room - TP_GFX_BYTES), card_tick);
     cvd_stage(3);
     if (found != TPROMS_ALL) {
         int missing = 0;
@@ -254,7 +260,11 @@ int main(void) {
         for (char *c = l2; *c; c++)
             if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
         snprintf(note, sizeof note, GAME ": %d ROMs missing", missing);   // (32 characters at most)
-        fail("PUT MAME'S TIMEPLT ROMS, OR", "TIMEPLT.ZIP, IN " TPCARD_HOME, l2, note);
+        if (need_path) {                // the set the menu gave: it asks for another next time
+            cvsd_need_bad(0);
+            fail("THAT ISN'T TIME PILOT'S SET", "PICK IT AGAIN NEXT TIME", l2, note);
+        }
+        fail("PUT MAME'S TIMEPLT.ZIP", "IN /ARCADE ON THE CARD", l2, note);
     }
     tproms_roms(&roms);
     tp_in.dsw0 = TP_DSW0;                   // MAME's defaults

@@ -5,7 +5,7 @@ This plugin plays Konami's 1982 Time Pilot arcade game on the ColecoVision. It n
 ## Setup
 
 1. Copy `TIMEPLT.CVP` into the `/PLUGINS` folder on the card.
-2. Put the ROMs from MAME's `timeplt` set in a folder named `/TIMEPLT`. You can copy the 11 files loose, or copy `timeplt.zip` as it is. You can also put the zip in the card's top folder as `/TIMEPLT.ZIP`.
+2. Put MAME's `timeplt.zip` anywhere on the card, as it is, or its 11 files loose. The cart looks for `/ARCADE/timeplt.zip` first. If it isn't there, the cart asks you to pick it the first time and remembers where it is. For loose files, pick any one of them. Cart firmware older than 1.11 looks only in `/ARCADE`, `/TIMEPLT` and `/TIMEPLT.ZIP`.
 3. Start Time Pilot from the Plugins page in the menu.
 
 The files can have any names, because the plugin knows each ROM by its size and contents. If a ROM is missing, the screen names it. Only MAME's `timeplt` set works. The clones have different ROMs.
