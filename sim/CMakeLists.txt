@@ -71,6 +71,16 @@ foreach(pattern IN LISTS PLUGIN_SOURCES)
   endif()
   list(APPEND found_sources ${more})
 endforeach()
+# the kit's lib/ files and the include folders the plugin's CMakeLists.txt
+# gives its target, so the simulator builds what the device build does
+# (test/host/plugin.cmake's plugin_parts; test/host/build.sh reads the same)
+include("${KIT}/test/host/plugin.cmake")
+plugin_parts("${PLUGIN_DIR}" "${KIT}" plugin_lib_sources plugin_cmake_includes)
+if(plugin_lib_sources OR plugin_cmake_includes)
+  message(STATUS "from its CMakeLists.txt: ${plugin_lib_sources} ${plugin_cmake_includes}")
+endif()
+list(APPEND found_sources ${plugin_lib_sources})
+list(REMOVE_DUPLICATES found_sources)
 set(plugin_sources "")
 set(main_in_cxx OFF)
 foreach(f IN LISTS found_sources)
@@ -117,7 +127,7 @@ message(STATUS "its USB features: ${shown}")
 set(includes
   "${KIT}/test/host/include"          # the models' stand-ins for the pico-sdk (first: cvpsram.h too)
   "${CMAKE_CURRENT_LIST_DIR}/include" # and the simulator's
-  "${PLUGIN_DIR}" ${PLUGIN_INCLUDES}
+  "${PLUGIN_DIR}" ${PLUGIN_INCLUDES} ${plugin_cmake_includes}
   "${KIT}/lib" "${SDK}/sdk" "${SDK}/midihello" "${SDK}/sdplayer")
 
 if(MSVC)
