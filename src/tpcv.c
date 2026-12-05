@@ -138,7 +138,14 @@ static uint8_t nearest(uint32_t rgb, int not) {
 
 // The board's pens (tp_rgb: the PROMs through MAME's resistors) as TMS9918
 // colours: a tile's, and a sprite's for each era's sky (its own colour
-// left out of theirs)
+// left out of theirs). The tiles' colour sets 1-5 are the eras' skies, and
+// 6-10 and 11-15 the same eras' again, for the words on them (the year
+// flashes in them at a stage's start): pen 0 of each is its era's sky, as
+// in the arcade, and its other pens anything but that colour, as a
+// sprite's. (Pen 0 of 6-15 was the nearest colour. Where the year was,
+// the game leaves 7 blank tiles in the flash's last set, and they made a
+// bar under the plane, black in 1910 and dark blue in 1940 and 1982,
+// until a cloud went over it.)
 static uint8_t tile_tms[128];
 static uint8_t spr_tms[6][256];
 static bool pens_ready;
@@ -146,8 +153,10 @@ static bool pens_ready;
 static void pens_init(void) {
     if (!colors_ready) colors_init();
     for (int i = 0; i < 128; i++) {
-        int set = i >> 2;
-        tile_tms[i] = (set >= 1 && set <= 5 && !(i & 3)) ? tpcv_sky[set] : nearest(tp_rgb[i], 0);
+        int set = i >> 2, era = set >= 1 && set <= 15 ? (set - 1) % 5 + 1 : 0;
+        if (!era) tile_tms[i] = nearest(tp_rgb[i], 0);
+        else if (!(i & 3)) tile_tms[i] = tpcv_sky[era];
+        else tile_tms[i] = nearest(tp_rgb[i], tpcv_sky[era]);
     }
     for (int era = 0; era < 6; era++)
         for (int i = 0; i < 256; i++) spr_tms[era][i] = (i & 3) ? nearest(tp_rgb[128 + i], era ? tpcv_sky[era] : 0) : 0;

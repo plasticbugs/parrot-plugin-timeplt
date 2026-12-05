@@ -1,6 +1,5 @@
-Changes since 0.1.7:
+Changes since 0.1.8:
 
-- Press 3 on the keypad, or Home on a USB pad, to open the game's settings: lives, bonus life, difficulty, demo sounds and coins. They're the DIP switches of the arcade machine. A change starts the game again, as if you had switched it off and on.
-- The settings are saved in `timeplt.dip` next to your MAME set. Saving them needs cart firmware 1.14 or later. With older firmware, a change lasts until you leave the game.
+- Fixes a bar across the sky under your plane at the start of a game and of each new stage. It was black in 1910 and dark blue in 1940 and 1982, and it stayed until a cloud passed over it. The year that flashes in that spot has no dark box behind it now.
 
-Source: https://github.com/plasticbugs/parrot-plugin-timeplt/tree/v0.1.8
+Source: https://github.com/plasticbugs/parrot-plugin-timeplt/tree/v0.1.9
