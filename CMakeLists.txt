@@ -54,6 +54,6 @@ set_property(SOURCE ${PARROTCART_DIR}/lib/dips/dipscard.c APPEND PROPERTY COMPIL
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(timeplt ID parrotcart.timeplt NAME "Time Pilot" VERSION 0.1.10 BY "Parrot Cart"
+cvcart_plugin(timeplt ID parrotcart.timeplt NAME "Time Pilot" VERSION 0.1.11 BY "Parrot Cart"
               ICON src/icon.txt README CART-README.md FILE TIMEPLT.CVP
               NEEDS /ARCADE/timeplt.zip USES usb-host dips)
